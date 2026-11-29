@@ -1,0 +1,43 @@
+# Lapi AI gateway: the model aliases Lapi calls, and the provider model behind each one.
+#
+# Lapi asks for an alias (chat, small, vision, embedding), never a provider model name, so changing
+# a provider or a model is a change to this file only. Keys are never written here: each
+# "os.environ/NAME" is read from the container's environment, which the entrypoint fills from
+# OCI Vault (see gateway/entrypoint.py).
+#
+# Keep "embedding" on a 1536-dimension model. Changing it changes every vector, so Lapi would
+# have to reindex all documents.
+
+model_list:
+  - model_name: chat            # Agent answers, extraction, routing
+    litellm_params:
+      model: openai/gpt-4.1-mini
+      api_key: os.environ/OPENAI_API_KEY
+      api_base: os.environ/OPENAI_API_BASE
+  - model_name: small           # summaries, memory, patterns, judging
+    litellm_params:
+      model: openai/gpt-4.1-mini
+      api_key: os.environ/OPENAI_API_KEY
+      api_base: os.environ/OPENAI_API_BASE
+  - model_name: vision          # reads page images (OCR)
+    litellm_params:
+      model: openai/gpt-4.1-mini
+      api_key: os.environ/OPENAI_API_KEY
+      api_base: os.environ/OPENAI_API_BASE
+  - model_name: embedding       # 1536 dimensions; see the note above before changing
+    litellm_params:
+      model: openai/text-embedding-3-small
+      api_key: os.environ/OPENAI_API_KEY
+      api_base: os.environ/OPENAI_API_BASE
+    model_info:
+      mode: embedding
+
+litellm_settings:
+  drop_params: true             # parameters a provider does not support are dropped, not refused
+  request_timeout: 600
+  num_retries: 0                # never retry silently: a retry spends credit (Lapi rule, 5 November 2026)
+  set_verbose: false
+  turn_off_message_logging: true  # prompts and answers are not written to the gateway's logs
+
+general_settings:
+  master_key: os.environ/LITELLM_MASTER_KEY

@@ -1,0 +1,14 @@
+# Run the gateway on its own, for a local check or on a VM. On lapi-vm the same service is added to
+# the compose.yaml that Lapi's Terraform writes (see docs/lapi-integration.md).
+services:
+  ai-gateway:
+    image: ${AI_GATEWAY_IMAGE:-lapi-ai-gateway:local}
+    build:
+      context: .
+      dockerfile: gateway/Dockerfile
+    network_mode: host          # listens on 127.0.0.1:4000 only, like Lapi's other internal services
+    restart: always
+    env_file: .env              # local runs only; on lapi-vm the keys come from Vault (..._SECRET_OCID)
+    logging:
+      driver: json-file
+      options: { max-size: 10m, max-file: "3" }
