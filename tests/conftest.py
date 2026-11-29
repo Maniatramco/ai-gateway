@@ -33,8 +33,9 @@ def upstream():
 def gateway(upstream, tmp_path_factory):
     port = free_port()
     log = tmp_path_factory.mktemp('gw') / 'gateway.log'
-    env = {k: v for k, v in os.environ.items() if not k.startswith(('OPENAI', 'LITELLM', 'DATABASE_URL'))}
-    env.update(OPENAI_API_KEY=fake_upstream.KEY, OPENAI_API_BASE=upstream, LITELLM_MASTER_KEY=MASTER_KEY,
+    env = {k: v for k, v in os.environ.items() if not k.startswith(('OPENAI', 'ANTHROPIC', 'LITELLM', 'DATABASE_URL'))}
+    env.update(OPENAI_API_KEY=fake_upstream.KEY, OPENAI_API_BASE=upstream,
+               ANTHROPIC_API_KEY=fake_upstream.ANTHROPIC_KEY, ANTHROPIC_API_BASE=upstream[:-len('/v1')], LITELLM_MASTER_KEY=MASTER_KEY,
                GATEWAY_CONFIG=str(ROOT / 'gateway' / 'config.yaml'), GATEWAY_PORT=str(port),
                LITELLM_TELEMETRY='False', NO_DOCS='True', LITELLM_LOCAL_MODEL_COST_MAP='True',
                PATH=str(Path(sys.executable).parent) + os.pathsep + os.environ.get('PATH', ''))

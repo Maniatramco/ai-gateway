@@ -1,6 +1,6 @@
 # Lapi AI gateway
 
-**Current version: `0.1.0`.** The one place Lapi reaches a language, embedding or OCR model. It is the
+**Current version: `0.2.0`.** The one place Lapi reaches a language, embedding or OCR model. It is the
 open-source [LiteLLM proxy](https://docs.litellm.ai/docs/simple_proxy) at a pinned version, configured for
 Lapi, in the same role the NexNura AI gateway plays for Aegis.
 
