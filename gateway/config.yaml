@@ -32,6 +32,36 @@ model_list:
     model_info:
       mode: embedding
 
+  # The models Lapi has registered today, by their own names, so a Lapi registration on the gateway uses the
+  # same model name as the direct one (Model registration: provider "Lapi AI gateway", model = this name).
+  - model_name: claude-opus-5-5
+    litellm_params:
+      model: anthropic/claude-opus-5-5
+      api_key: os.environ/ANTHROPIC_API_KEY
+      api_base: os.environ/ANTHROPIC_API_BASE
+  - model_name: claude-haiku-5-5
+    litellm_params:
+      model: anthropic/claude-haiku-5-5
+      api_key: os.environ/ANTHROPIC_API_KEY
+      api_base: os.environ/ANTHROPIC_API_BASE
+  - model_name: gpt-6.1-terra
+    litellm_params:
+      model: openai/gpt-6.1-terra
+      api_key: os.environ/OPENAI_API_KEY
+      api_base: os.environ/OPENAI_API_BASE
+  - model_name: gpt-4o-mini
+    litellm_params:
+      model: openai/gpt-4o-mini
+      api_key: os.environ/OPENAI_API_KEY
+      api_base: os.environ/OPENAI_API_BASE
+  - model_name: text-embedding-3-small   # the same 1536-dimension model as "embedding"
+    litellm_params:
+      model: openai/text-embedding-3-small
+      api_key: os.environ/OPENAI_API_KEY
+      api_base: os.environ/OPENAI_API_BASE
+    model_info:
+      mode: embedding
+
 litellm_settings:
   drop_params: true             # parameters a provider does not support are dropped, not refused
   request_timeout: 600

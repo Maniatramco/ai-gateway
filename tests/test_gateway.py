@@ -79,3 +79,52 @@ def test_no_silent_retries(client):
         fake_upstream.KEY = fake_upstream.KEY_BACKUP
     assert response.status_code >= 400
     assert len([r for r in fake_upstream.REQUESTS if r['path'].endswith('/chat/completions')]) == 1
+
+
+# Claude through the gateway: Lapi speaks OpenAI's format, the gateway translates to Anthropic's Messages API.
+CLAUDE = ('claude-opus-5-5', 'claude-haiku-5-5')
+
+
+def test_lists_lapis_registered_models(client):
+    ids = {m['id'] for m in client.get('/models').json()['data']}
+    assert {'claude-opus-5-5', 'claude-haiku-5-5', 'gpt-6.1-terra', 'gpt-4o-mini', 'text-embedding-3-small'} <= ids
+
+
+def test_claude_reaches_anthropic_with_the_anthropic_key_only(client):
+    for alias in CLAUDE:
+        response = client.post('/chat/completions', json={'model': alias, 'max_tokens': 50, 'messages': [{'role': 'user', 'content': 'hi'}]})
+        assert response.status_code == 200, response.text
+        body = response.json()
+        assert body['choices'][0]['message']['content'] == 'ok'
+        assert body['usage']['total_tokens'] == 13
+        sent = fake_upstream.REQUESTS[-1]
+        assert sent['path'].endswith('/v1/messages') and sent['payload']['model'] == alias
+        assert sent['x_api_key'] == fake_upstream.ANTHROPIC_KEY and sent['auth'] is None  # never the OpenAI key
+
+
+def test_claude_tool_calls_come_back_in_openai_format(client):
+    tools = [{'type': 'function', 'function': {'name': 'search_knowledge', 'description': 'Search',
+                                               'parameters': {'type': 'object', 'properties': {'query': {'type': 'string'}}, 'required': ['query']}}}]
+    response = client.post('/chat/completions', json={'model': 'claude-opus-5-5', 'max_tokens': 50, 'tools': tools,
+                                                      'messages': [{'role': 'user', 'content': 'find'}]})
+    assert response.status_code == 200, response.text
+    choice = response.json()['choices'][0]
+    call = choice['message']['tool_calls'][0]
+    assert choice['finish_reason'] == 'tool_calls'
+    assert call['function']['name'] == 'search_knowledge'
+    assert json.loads(call['function']['arguments']) == {'query': 'fixtures'}
+    sent = fake_upstream.REQUESTS[-1]['payload']
+    assert sent['tools'][0]['name'] == 'search_knowledge' and 'input_schema' in sent['tools'][0]
+
+
+def test_claude_streaming_reports_usage(client):
+    events = []
+    with client.stream('POST', '/chat/completions', json={'model': 'claude-haiku-5-5', 'max_tokens': 50, 'stream': True,
+                                                         'stream_options': {'include_usage': True},
+                                                         'messages': [{'role': 'user', 'content': 'hi'}]}) as response:
+        assert response.status_code == 200
+        for line in response.iter_lines():
+            if line.startswith('data:') and line[5:].strip() != '[DONE]':
+                events.append(json.loads(line[5:]))
+    assert ''.join((e['choices'][0]['delta'].get('content') or '') for e in events if e.get('choices')) == 'ok'
+    assert any((e.get('usage') or {}).get('total_tokens') for e in events)

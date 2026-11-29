@@ -14,7 +14,8 @@ ai-gateway = {
     GATEWAY_HOST                    = "127.0.0.1"
     GATEWAY_PORT                    = "4000"
     LITELLM_MASTER_KEY_SECRET_OCID  = oci_vault_secret.ai_gateway_key.id
-    OPENAI_API_KEY_SECRET_OCID      = var.openai_api_key_secret_ocid
+    OPENAI_API_KEY_SECRET_OCID      = var.ai_gateway_openai_key_secret_ocid
+    ANTHROPIC_API_KEY_SECRET_OCID   = var.ai_gateway_anthropic_key_secret_ocid   # Claude models
   }
 }
 ```
@@ -39,7 +40,7 @@ only that exact URL. With that in place, register a model in Lapi as:
 | Provider | Another OpenAI-compatible API |
 | Endpoint | `http://127.0.0.1:4000/v1` |
 | Key | the gateway's own key (`LITELLM_MASTER_KEY`), never a provider key |
-| Model | an alias: `chat`, `small`, `vision` or `embedding` |
+| Model | an alias: `chat`, `small`, `vision` or `embedding`, or a model by name: `claude-opus-5-5`, `claude-haiku-5-5`, `gpt-6.1-terra`, `gpt-4o-mini`, `text-embedding-3-small` |
 
 Later stages replace registration with a built-in gateway client (`ai_gateway.py`), as in Aegis.
 

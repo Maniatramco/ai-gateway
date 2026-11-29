@@ -1,13 +1,15 @@
 """A fake OpenAI-compatible provider for the offline tests. It never calls a real model.
 
-It answers /v1/chat/completions (plain, streamed and with tool calls) and /v1/embeddings, records each
-request it receives in REQUESTS, and refuses any request without the expected key.
+It answers OpenAI's /v1/chat/completions (plain, streamed and with tool calls) and /v1/embeddings, and
+Anthropic's /v1/messages (plain, streamed and with tool use), records each request it receives in REQUESTS,
+and refuses any request without the expected key.
 """
 import json
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 KEY = 'sk-fake-provider-key'
+ANTHROPIC_KEY = 'sk-ant-fake-provider-key'
 REQUESTS = []
 
 
@@ -26,7 +28,10 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         length = int(self.headers.get('Content-Length') or 0)
         payload = json.loads(self.rfile.read(length) or b'{}')
-        REQUESTS.append({'path': self.path, 'payload': payload, 'auth': self.headers.get('Authorization')})
+        REQUESTS.append({'path': self.path, 'payload': payload, 'auth': self.headers.get('Authorization'),
+                         'x_api_key': self.headers.get('x-api-key')})
+        if self.path.endswith('/messages'):
+            return self._anthropic(payload)
         if self.headers.get('Authorization') != 'Bearer ' + KEY:
             return self._send(401, {'error': {'message': 'bad key', 'type': 'invalid_request_error'}})
         if self.path.endswith('/embeddings'):
@@ -58,6 +63,36 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, {'id': 'c1', 'object': 'chat.completion', 'created': 0, 'model': payload['model'],
                                     'choices': [{'index': 0, 'message': message, 'finish_reason': finish}], 'usage': usage})
         return self._send(404, {'error': {'message': 'unknown path'}})
+
+
+    def _anthropic(self, payload):
+        if self.headers.get('x-api-key') != ANTHROPIC_KEY:
+            return self._send(401, {'type': 'error', 'error': {'type': 'authentication_error', 'message': 'bad key'}})
+        usage = {'input_tokens': 11, 'output_tokens': 2}
+        if payload.get('tools'):
+            content = [{'type': 'tool_use', 'id': 'toolu_1', 'name': payload['tools'][0]['name'], 'input': {'query': 'fixtures'}}]
+            stop = 'tool_use'
+        else:
+            content = [{'type': 'text', 'text': 'ok'}]
+            stop = 'end_turn'
+        message = {'id': 'msg_1', 'type': 'message', 'role': 'assistant', 'model': payload['model'], 'content': content,
+                   'stop_reason': stop, 'stop_sequence': None, 'usage': usage}
+        if not payload.get('stream'):
+            return self._send(200, message)
+        self.send_response(200)
+        self.send_header('Content-Type', 'text/event-stream')
+        self.end_headers()
+
+        def event(kind, body):
+            body = dict(body, type=kind)
+            self.wfile.write(('event: ' + kind + '\ndata: ' + json.dumps(body) + '\n\n').encode())
+        event('message_start', {'message': dict(message, content=[], stop_reason=None, usage={'input_tokens': 11, 'output_tokens': 0})})
+        event('content_block_start', {'index': 0, 'content_block': {'type': 'text', 'text': ''}})
+        for piece in ('o', 'k'):
+            event('content_block_delta', {'index': 0, 'delta': {'type': 'text_delta', 'text': piece}})
+        event('content_block_stop', {'index': 0})
+        event('message_delta', {'delta': {'stop_reason': 'end_turn', 'stop_sequence': None}, 'usage': {'output_tokens': 2}})
+        event('message_stop', {})
 
 
 def start(port=0):
